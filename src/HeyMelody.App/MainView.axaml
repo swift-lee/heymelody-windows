@@ -333,7 +333,7 @@
                                    IconSource="{icons:AppIcon Location}" IsExpanded="False">
               <fa:FASettingsExpanderItem Content="记录该设备断开时的位置">
                 <fa:FASettingsExpanderItem.Footer>
-                  <ToggleSwitch x:Name="DeviceLocationRecordingSwitch" OnContent="开" OffContent="关"
+                  <ToggleSwitch x:Name="DeviceLocationRecordingSwitch" Classes="setting" Margin="0,0,4,0"
                                 IsChecked="{Binding DeviceLocationRecordingEnabled, Mode=OneWay}"
                                 IsEnabled="{Binding CanSetDeviceLocationRecording}"
                                 AutomationProperties.Name="记录该设备断开时的位置" />
@@ -362,6 +362,7 @@
                                         AutomationProperties.LiveSetting="Polite">
                 <fa:FASettingsExpanderItem.Footer>
                   <Button x:Name="PlayFindHeadphonesButton" Content="{Binding FindHeadphonesToneButtonText, FallbackValue=播放}"
+                          MinWidth="96" Margin="0,0,16,0" HorizontalAlignment="Right" HorizontalContentAlignment="Center"
                           Click="PlayFindHeadphones_Click" IsEnabled="{Binding CanToggleFindHeadphonesTone, FallbackValue=False}" />
                 </fa:FASettingsExpanderItem.Footer>
               </fa:FASettingsExpanderItem>

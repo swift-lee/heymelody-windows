@@ -141,14 +141,33 @@ internal static partial class FindHeadphonesTests
             Check(panel.IsVisible && !panel.IsExpanded && vm.DeviceLocationRecordingEnabled,
                 $"The panel remains visible with a saved per-device choice while the global switch is off: visible={panel.IsVisible}, expanded={panel.IsExpanded}, enabled={vm.DeviceLocationRecordingEnabled}.");
             var stack = view.FindControl<StackPanel>("ControlStack")!;
+            var playButton = view.FindControl<Button>("PlayFindHeadphonesButton")!;
             Check(stack.Children[^3] == panel && stack.Children[^2] == view.FindControl<FASettingsExpander>("DeviceInfoPanel")
-                && IconTests.Matches(panel.IconSource, AppIcon.Location) && !view.FindControl<Button>("PlayFindHeadphonesButton")!.IsEnabled,
+                && IconTests.Matches(panel.IconSource, AppIcon.Location) && !playButton.IsEnabled,
                 "Find headphones precedes device information, uses a location icon and keeps playback disabled for an offline unknown model.");
             panel.IsExpanded = true; Dispatcher.UIThread.RunJobs();
-            Check(!view.FindControl<ToggleSwitch>("DeviceLocationRecordingSwitch")!.IsEnabled,
-                "The device switch remains disabled while global recording is off.");
-            window.Width = 1280; window.Height = 900;
+            var recordingSwitch = view.FindControl<ToggleSwitch>("DeviceLocationRecordingSwitch")!;
+            Check(!recordingSwitch.IsEnabled, "The device switch remains disabled while global recording is off.");
+            Check(recordingSwitch.Classes.Contains("setting")
+                && recordingSwitch.OnContent is null or "" && recordingSwitch.OffContent is null or "",
+                "The device recording switch uses the shared settings style without on/off captions.");
+            window.Height = 900;
             view.FindControl<FASettingsExpander>("AncPanel")!.IsExpanded = false;
+            var mapButton = view.FindControl<Button>("OpenLocationMapButton")!;
+            double RightEdge(Control control) => control.TranslatePoint(new Point(control.Bounds.Width, 0), panel)!.Value.X;
+            foreach (var width in new[] { 900, 1280 })
+            {
+                window.Width = width;
+                window.UpdateLayout();
+                var switchTrack = recordingSwitch.GetVisualDescendants().OfType<Border>()
+                    .Single(border => border.Name == "SwitchKnobBounds");
+                var playRight = RightEdge(playButton);
+                var mapRight = RightEdge(mapButton);
+                var switchRight = RightEdge(switchTrack);
+                Check(playButton.Bounds.Width > 0 && mapButton.Bounds.Width > 0 && switchTrack.Bounds.Width > 0
+                    && Math.Abs(playRight - mapRight) <= 1 && Math.Abs(playRight - switchRight) <= 1,
+                    $"Playback, map and recording controls share a right edge at window width {width} ({playRight}, {mapRight}, {switchRight}).");
+            }
             foreach (var dark in new[] { false, true })
             {
                 Avalonia.Application.Current!.RequestedThemeVariant = dark
