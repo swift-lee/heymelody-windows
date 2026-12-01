@@ -43,8 +43,7 @@ static void HMLocationOnMain(dispatch_block_t action) {
 static int HMLocationAuthorization(CLAuthorizationStatus status, BOOL servicesEnabled) {
     if (!servicesEnabled) return HMSystemDisabled;
     switch (status) {
-        case kCLAuthorizationStatusAuthorizedAlways:
-        case kCLAuthorizationStatusAuthorizedWhenInUse: return HMAllowed;
+        case kCLAuthorizationStatusAuthorizedAlways: return HMAllowed;
         case kCLAuthorizationStatusDenied: return HMDenied;
         case kCLAuthorizationStatusRestricted: return HMRestricted;
         default: return HMUnknown;
