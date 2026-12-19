@@ -18,6 +18,9 @@ public partial class MainWindow : FAAppWindow
     private Task? _exitVote;
     private Task? _calibrationOperation;
     private bool _closing, _closed, _opened, _managing;
+    private PixelPoint? _restoredPosition;
+    private bool _restoreMaximized;
+    private readonly bool _persistGeometry;
     internal bool StartWithDemo { get; init; }
 
     public MainWindow() : this(HeadsetServiceFactory.Create(), false,
@@ -28,6 +31,8 @@ public partial class MainWindow : FAAppWindow
     internal MainWindow(IHeadsetService service, bool preview, IDeviceManagerProcess? manager)
     {
         InitializeComponent();
+        _persistGeometry = !preview;
+        ApplySavedGeometry();
         // Mica + transparent background makes the managed title bar's drag strip unreliable;
         // drive window dragging from the pointer on the top band so the whole frame can be moved.
         PointerPressed += OnTitleBarPointerPressed;
@@ -48,7 +53,9 @@ public partial class MainWindow : FAAppWindow
         }
         Page.IsEnabled = manager is null;
         StartupOverlay.IsVisible = manager is not null;
+        Opened += (_, _) => ApplySavedPlacement();
         Opened += async (_, _) => await InitializeOnceAsync();
+        Closing += (_, _) => SaveGeometry();
         Closing += OnClosing;
         if (_events is not null) _events.EventReceived += OnBackendEvent;
         Closed += (_, _) => { if (_events is not null) _events.EventReceived -= OnBackendEvent; };
@@ -72,6 +79,43 @@ public partial class MainWindow : FAAppWindow
         }
 
         BeginMoveDrag(e);
+    }
+
+    /// <summary>
+    /// Width/Height can be applied before the native window exists; position and maximized
+    /// state need the platform window, so they are applied again once Opened fires.
+    /// </summary>
+    private void ApplySavedGeometry()
+    {
+        if (!_persistGeometry) return;
+        var saved = WindowGeometryPreferences.Load();
+        if (saved is null) return;
+        Width = Math.Max(MinWidth, saved.Width);
+        Height = Math.Max(MinHeight, saved.Height);
+        _restoredPosition = saved.X is int x && saved.Y is int y ? new PixelPoint(x, y) : null;
+        _restoreMaximized = saved.Maximized;
+    }
+
+    private void ApplySavedPlacement()
+    {
+        if (!_persistGeometry) return;
+        if (_restoreMaximized) WindowState = WindowState.Maximized;
+        else if (_restoredPosition is { } point)
+        {
+            // Ignore positions that would place the window fully off-screen (monitor layout changed).
+            var screen = Screens.ScreenFromPoint(point);
+            if (screen is not null && screen.WorkingArea.Contains(point)) Position = point;
+        }
+    }
+
+    private void SaveGeometry()
+    {
+        if (!_persistGeometry) return;
+        // A maximized window's Width/Height reflect the screen, not the restored size;
+        // keep the last normal-size geometry so unmaximizing still returns to the user's size.
+        var maximized = WindowState == WindowState.Maximized;
+        WindowGeometryPreferences.Save(new WindowGeometry(
+            Width, Height, maximized, maximized ? null : Position.X, maximized ? null : Position.Y));
     }
 
     private async Task InitializeOnceAsync()
