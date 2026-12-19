@@ -1,4 +1,6 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Threading;
 using FluentAvalonia.UI.Controls;
 using FluentAvalonia.UI.Windowing;
@@ -26,6 +28,9 @@ public partial class MainWindow : FAAppWindow
     internal MainWindow(IHeadsetService service, bool preview, IDeviceManagerProcess? manager)
     {
         InitializeComponent();
+        // Mica + transparent background makes the managed title bar's drag strip unreliable;
+        // drive window dragging from the pointer on the top band so the whole frame can be moved.
+        PointerPressed += OnTitleBarPointerPressed;
         Ui.Typography.ApplyTextOptions(this);
         Ui.RenderDiagnostics.Attach(this);
         _service = service;
@@ -47,6 +52,26 @@ public partial class MainWindow : FAAppWindow
         Closing += OnClosing;
         if (_events is not null) _events.EventReceived += OnBackendEvent;
         Closed += (_, _) => { if (_events is not null) _events.EventReceived -= OnBackendEvent; };
+    }
+
+    /// <summary>
+    /// Mica-backed managed title bars do not reliably forward drag gestures, so start a
+    /// native window move when the user presses the empty top band. Clicks on real controls
+    /// (buttons, sliders, text fields, ...) are left untouched.
+    /// </summary>
+    private void OnTitleBarPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.Handled || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+        if (e.GetPosition(this).Y > 40) return;
+
+        for (StyledElement? node = e.Source as StyledElement; node is not null && node != this; node = node.Parent)
+        {
+            if (node is Button or TextBox or ComboBox or Slider or ToggleSwitch or CheckBox
+                or RadioButton or NumericUpDown or AutoCompleteBox or ListBox or TreeView
+                or ScrollViewer) return;
+        }
+
+        BeginMoveDrag(e);
     }
 
     private async Task InitializeOnceAsync()
