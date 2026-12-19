@@ -40,6 +40,7 @@ if (args.FirstOrDefault() == "--native-demo-smoke")
 string output = args.Length == 2 && args[0] == "--output-dir" ? Path.GetFullPath(args[1])
     : args is ["--model-tests", "--output-dir", var modelOutput] ? Path.GetFullPath(modelOutput)
     : args is ["--anc-feature-tests", "--output-dir", var ancOutput] ? Path.GetFullPath(ancOutput)
+    : args is ["--window-geometry-tests", "--output-dir", var geometryOutput] ? Path.GetFullPath(geometryOutput)
     : Path.Combine(Directory.GetCurrentDirectory(), "artifacts", "avalonia-ui-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N")[..8]);
 Directory.CreateDirectory(output);
 var receipts = new List<object>();
@@ -60,6 +61,12 @@ try
     if (args is ["--anc-feature-tests"] or ["--anc-feature-tests", "--output-dir", _])
     {
         var checks = AncFeatureTests.Run(session, output);
+        Console.WriteLine(JsonSerializer.Serialize(new { passed = checks, success = true, nativeBluetoothCalls = 0, output }));
+        return 0;
+    }
+    if (args is ["--window-geometry-tests"] or ["--window-geometry-tests", "--output-dir", _])
+    {
+        var checks = WindowGeometryTests.Run(output);
         Console.WriteLine(JsonSerializer.Serialize(new { passed = checks, success = true, nativeBluetoothCalls = 0, output }));
         return 0;
     }
